@@ -344,6 +344,7 @@ JWT_EXPIRES_IN=7d
 BCRYPT_SALT_ROUNDS=10
 CORS_DOMAIN_FIRST=http://localhost:3000
 CORS_DOMAIN_SECOND=http://localhost:3005
+CORS_DOMAIN_THIRD=https://yayvo-web.bhandarisarjak.workers.dev
 EMAIL=your-email@gmail.com
 PASSWORD=your-app-password
 CLIENT_URL=http://localhost:3000

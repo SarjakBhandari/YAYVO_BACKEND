@@ -3,10 +3,21 @@ import request from 'supertest';
 import express from 'express';
 
 describe('app', () => {
+  let corsOptions: any;
+
   beforeEach(() => {
     jest.resetModules();
-    jest.doMock('../config', () => ({ __esModule: true, CORS_DOMAIN_FIRST: 'https://a', CORS_DOMAIN_SECOND: 'https://b' }));
-    const corsMock = jest.fn((opts: any) => (req: express.Request, res: express.Response, next: express.NextFunction) => { (req as any).__cors = opts; next(); });
+    corsOptions = undefined;
+    jest.doMock('../config', () => ({
+      __esModule: true,
+      CORS_DOMAIN_FIRST: 'https://a',
+      CORS_DOMAIN_SECOND: 'https://b',
+      CORS_DOMAIN_THIRD: 'https://yayvo-web.bhandarisarjak.workers.dev',
+    }));
+    const corsMock = jest.fn((opts: any) => {
+      corsOptions = opts;
+      return (_req: express.Request, _res: express.Response, next: express.NextFunction) => next();
+    });
     jest.doMock('cors', () => corsMock);
 
     const makeRouter = (name: string) => {
@@ -32,5 +43,22 @@ describe('app', () => {
     expect(err.status).toBe(500);
     expect(err.body).toEqual({ success: false, message: 'auth-boom' });
 
+  });
+
+  it('allows the deployed frontend origin through CORS', () => {
+    require('../app');
+    let allowed: boolean | undefined;
+    let error: Error | null | undefined;
+
+    corsOptions.origin(
+      'https://yayvo-web.bhandarisarjak.workers.dev',
+      (originError: Error | null, originAllowed: boolean) => {
+        error = originError;
+        allowed = originAllowed;
+      },
+    );
+
+    expect(error).toBeNull();
+    expect(allowed).toBe(true);
   });
 });

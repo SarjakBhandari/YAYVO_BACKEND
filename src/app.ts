@@ -1,6 +1,6 @@
 import express from "express";
 import { Readable } from "node:stream";
-import { CORS_DOMAIN_FIRST, CORS_DOMAIN_SECOND } from "./config";
+import { CORS_DOMAIN_FIRST, CORS_DOMAIN_SECOND, CORS_DOMAIN_THIRD } from "./config";
 import authRoutes from "./routes/auth.route";
 import consumerRoutes from "./routes/consumer.route";
 import retailerRoutes from "./routes/retailer.route";
@@ -48,7 +48,7 @@ function streamImageResponse(
   stream.pipe(res);
 }
 
-const allowedOrigins = [CORS_DOMAIN_FIRST, CORS_DOMAIN_SECOND];
+const allowedOrigins = [CORS_DOMAIN_FIRST, CORS_DOMAIN_SECOND, CORS_DOMAIN_THIRD];
 const corsOptions = {
   origin: function (origin: any, callback: any) {
     if (!origin) return callback(null, true);
