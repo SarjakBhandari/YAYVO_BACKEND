@@ -71,3 +71,17 @@ const roleOnlyMiddleware =
 export const adminOnlyMiddleware = roleOnlyMiddleware("admin");
 export const retailerOnlyMiddleware = roleOnlyMiddleware("retailer");
 export const consumerOnlyMiddleware = roleOnlyMiddleware("consumer");
+
+export const retailerOrAdminMiddleware = (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  if (!req.user) {
+    return res.status(401).json({ success: false, message: "Unauthorized" });
+  }
+  if (req.user.role !== "retailer" && req.user.role !== "admin") {
+    return res.status(403).json({ success: false, message: "Forbidden" });
+  }
+  return next();
+};

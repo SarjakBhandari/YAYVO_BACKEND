@@ -2,8 +2,9 @@
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import { imageFileFilter } from "./image-validation.middleware";
 
-const storage = multer.diskStorage({
+const diskStorage = multer.diskStorage({
   destination: (req, file, cb) => {
     const uploadPath = path.join(__dirname, "../../uploads/products");
     if (!fs.existsSync(uploadPath)) {
@@ -18,4 +19,7 @@ const storage = multer.diskStorage({
   },
 });
 
-export const uploadProductPicture = multer({ storage });
+export const uploadProductPicture = multer({
+  storage: process.env.CLOUDFLARE_WORKER === "true" ? multer.memoryStorage() : diskStorage,
+  fileFilter: imageFileFilter,
+});

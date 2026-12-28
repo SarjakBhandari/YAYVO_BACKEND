@@ -13,21 +13,34 @@ import {
   uploadReviewImage,
 } from "../controller/review.controller";
 import { uploadReviewPicture } from "../middlewares/review_upload.middleware";
+import {
+  authorizedMiddleware,
+  consumerOnlyMiddleware,
+} from "../middlewares/authorized.middleware";
+import { reviewOwnerOrAdminMiddleware } from "../middlewares/review-access.middleware";
+import { validateUploadedImage } from "../middlewares/image-validation.middleware";
 
 const router = express.Router();
 
-router.post("/", createReview);
+router.post("/", authorizedMiddleware, consumerOnlyMiddleware, createReview);
 router.get("/paginated", listReviewsPaginated);
 router.get("/author/:authorId", getReviewsByAuthor);
 
 router.get("/:id", getReviewById);
-router.put("/:id", updateReview);
-router.delete("/:id", deleteReview);
+router.put("/:id", authorizedMiddleware, reviewOwnerOrAdminMiddleware, updateReview);
+router.delete("/:id", authorizedMiddleware, reviewOwnerOrAdminMiddleware, deleteReview);
 
-router.post("/:id/image", uploadReviewPicture.single("image"), uploadReviewImage);
+router.post(
+  "/:id/image",
+  authorizedMiddleware,
+  reviewOwnerOrAdminMiddleware,
+  uploadReviewPicture.single("image"),
+  validateUploadedImage,
+  uploadReviewImage,
+);
 
-router.get("/:id/islikedby/:userId", isLikedByUser);
-router.post("/:id/like", likeReview);
-router.post("/:id/unlike", unlikeReview);
+router.get("/:id/islikedby/:userId", authorizedMiddleware, consumerOnlyMiddleware, isLikedByUser);
+router.post("/:id/like", authorizedMiddleware, consumerOnlyMiddleware, likeReview);
+router.post("/:id/unlike", authorizedMiddleware, consumerOnlyMiddleware, unlikeReview);
 
 export default router;

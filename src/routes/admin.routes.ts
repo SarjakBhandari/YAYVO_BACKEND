@@ -27,6 +27,7 @@ import {
   adminOnlyMiddleware,
 } from "../middlewares/authorized.middleware";
 import { uploadProfilePicture } from "../middlewares/upload.middleware";
+import { validateUploadedImage } from "../middlewares/image-validation.middleware";
 
 const router = Router();
 
@@ -47,6 +48,7 @@ router.put(
   authorizedMiddleware,
   adminOnlyMiddleware,
   uploadProfilePicture.single("profilePicture"),
+  validateUploadedImage,
   updateConsumerProfilePicture
 );
 router.get("/consumers/auth/:authId", authorizedMiddleware,adminOnlyMiddleware, getConsumerWithAuthIdController);
@@ -78,7 +80,9 @@ router.put("/retailers/:id", authorizedMiddleware, adminOnlyMiddleware, updateRe
 router.put(
   "/retailers/auth/:id/profile-picture",
   authorizedMiddleware,
+  adminOnlyMiddleware,
   uploadProfilePicture.single("profilePicture"),
+  validateUploadedImage,
   updateRetailerProfilePicture
 );
 

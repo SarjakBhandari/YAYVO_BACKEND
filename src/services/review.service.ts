@@ -4,6 +4,16 @@ import fs from "fs-extra";
 import { HttpError } from "../errors/http.error";
 import { ReviewRepository } from "../repository/review.repository";
 import { CreateReviewDto, UpdateReviewDto } from "../dtos/review.dtos";
+import {
+  deleteFromGoogleDrive,
+  getDriveFileId,
+} from "./googleDrive.service";
+import {
+  deleteFromSupabase,
+  getSupabaseObjectName,
+  uploadImageToSupabase,
+} from "./supabaseStorage.service";
+import { literalSearchRegex } from "../utils/search.util";
 
 const UPLOAD_DIR = path.join(process.cwd(), "uploads", "reviews");
 
@@ -56,11 +66,11 @@ export const ReviewService = {
     const filter: any = {};
 
     if (opts.search) {
-      const q = new RegExp(opts.search, "i");
+      const q = literalSearchRegex(opts.search);
       filter.$or = [{ title: q }, { description: q }, { productName: q }];
     }
     if (opts.sentiment) filter.sentiments = opts.sentiment;
-    if (opts.productName) filter.productName = new RegExp(opts.productName, "i");
+    if (opts.productName) filter.productName = literalSearchRegex(opts.productName);
 
     return ReviewRepository.paginatedList(filter, page, size);
   },
@@ -102,7 +112,13 @@ export const ReviewService = {
     const doc = await ReviewRepository.deleteById(id);
     if (!doc) throw new HttpError(404, "Review not found");
 
-    if (doc.productImage) {
+    const supabaseObjectName = getSupabaseObjectName(doc.productImage);
+    const driveFileId = getDriveFileId(doc.productImage);
+    if (supabaseObjectName) {
+      await deleteFromSupabase(supabaseObjectName);
+    } else if (driveFileId) {
+      await deleteFromGoogleDrive(driveFileId);
+    } else if (doc.productImage) {
       const filename = path.basename(doc.productImage);
       const full = path.join(UPLOAD_DIR, filename);
       try {
@@ -122,6 +138,28 @@ export const ReviewService = {
   uploadImage: async (id: string, fileOrPath: any, originalName?: string) => {
     if (!id) throw new HttpError(400, "Missing review id");
     if (!fileOrPath) throw new HttpError(400, "No uploaded file provided");
+
+    if (fileOrPath.buffer) {
+      const doc = await ReviewRepository.findByIdLean(id);
+      if (!doc) throw new HttpError(404, "Review not found");
+      const uploaded = await uploadImageToSupabase(fileOrPath, "review");
+      const updated = await ReviewRepository.updateById(
+        id,
+        { productImage: `/uploads/supabase/${uploaded.objectName}` } as any,
+      );
+      if (!updated) {
+        await deleteFromSupabase(uploaded.objectName);
+        throw new HttpError(404, "Review not found");
+      }
+      const previousObjectName = getSupabaseObjectName(doc.productImage);
+      if (previousObjectName) {
+        await deleteFromSupabase(previousObjectName);
+      } else {
+        const previousFileId = getDriveFileId(doc.productImage);
+        if (previousFileId) await deleteFromGoogleDrive(previousFileId);
+      }
+      return updated;
+    }
 
     let diskPath: string | undefined;
     let filename: string | undefined;

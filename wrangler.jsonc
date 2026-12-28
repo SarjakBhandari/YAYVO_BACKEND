@@ -1,0 +1,35 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "yayvo-backend",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-19",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "nodejs_compat_populate_process_env"
+  ],
+  "rules": [
+    {
+      "type": "CompiledWasm",
+      "globs": ["**/*.wasm"],
+      "fallthrough": true
+    }
+  ],
+  "vars": {
+    "CLOUDFLARE_WORKER": "true"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "MONGODB_API",
+        "class_name": "MongoApi"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["MongoApi"]
+    }
+  ],
+  "workers_dev": true
+}

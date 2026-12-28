@@ -4,11 +4,12 @@ import path from "path";
 import fs from "fs";
 import { ReviewService } from "../services/review.service";
 import { HttpError } from "../errors/http.error";
+import { getRouteParam } from "../utils/request.util";
 
 export const createReview = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const payload = req.body;
-    const created = await ReviewService.create(payload);
+    const created = await ReviewService.create({ ...payload, authorId: req.user!.id });
     return res.json({ success: true, data: created });
   } catch (err) {
     return next(err);
@@ -17,7 +18,7 @@ export const createReview = async (req: Request, res: Response, next: NextFuncti
 
 export const getReviewById = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const doc = await ReviewService.getById(req.params.id);
+    const doc = await ReviewService.getById(getRouteParam(req, "id"));
     return res.json({ success: true, data: doc });
   } catch (err) {
     return next(err);
@@ -42,7 +43,7 @@ export const listReviewsPaginated = async (req: Request, res: Response, next: Ne
 
 export const getReviewsByAuthor = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const docs = await ReviewService.getByAuthor(req.params.authorId);
+    const docs = await ReviewService.getByAuthor(getRouteParam(req, "authorId"));
     return res.json({ success: true, data: docs });
   } catch (err) {
     return next(err);
@@ -51,7 +52,7 @@ export const getReviewsByAuthor = async (req: Request, res: Response, next: Next
 
 export const isLikedByUser = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const liked = await ReviewService.isLikedByUser(req.params.id, req.params.userId);
+    const liked = await ReviewService.isLikedByUser(getRouteParam(req, "id"), req.user!.id);
     return res.json({ success: true, data: { liked } });
   } catch (err) {
     return next(err);
@@ -60,7 +61,7 @@ export const isLikedByUser = async (req: Request, res: Response, next: NextFunct
 
 export const likeReview = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const updated = await ReviewService.like(req.params.id, req.body.userId);
+    const updated = await ReviewService.like(getRouteParam(req, "id"), req.user!.id);
     return res.json({ success: true, data: updated });
   } catch (err) {
     return next(err);
@@ -69,7 +70,7 @@ export const likeReview = async (req: Request, res: Response, next: NextFunction
 
 export const unlikeReview = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const updated = await ReviewService.unlike(req.params.id, req.body.userId);
+    const updated = await ReviewService.unlike(getRouteParam(req, "id"), req.user!.id);
     return res.json({ success: true, data: updated });
   } catch (err) {
     return next(err);
@@ -78,7 +79,7 @@ export const unlikeReview = async (req: Request, res: Response, next: NextFuncti
 
 export const updateReview = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const updated = await ReviewService.update(req.params.id, req.body);
+    const updated = await ReviewService.update(getRouteParam(req, "id"), req.body);
     return res.json({ success: true, data: updated });
   } catch (err) {
     return next(err);
@@ -87,32 +88,20 @@ export const updateReview = async (req: Request, res: Response, next: NextFuncti
 
 export const deleteReview = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const ok = await ReviewService.delete(req.params.id);
+    const ok = await ReviewService.delete(getRouteParam(req, "id"));
     return res.json({ success: true, data: ok });
   } catch (err) {
     return next(err);
   }
 };
 
-/**
- * Upload image handler
- * - Validates req.file
- * - Passes disk path + metadata to service
- * - Service stores web path in DB and returns updated review
- */
 export const uploadReviewImage = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const id = req.params.id;
+    const id = getRouteParam(req, "id");
     if (!id) throw new HttpError(400, "Missing review id");
     if (!req.file) throw new HttpError(400, "No file uploaded");
 
-    // Multer provides req.file.path (absolute) and req.file.filename
-    const diskPath = (req.file as any).path;
-    const filename = (req.file as any).filename;
-    const originalName = (req.file as any).originalname;
-
-    // Call service with normalized object
-    const updated = await ReviewService.uploadImage(id, { diskPath, filename, originalName });
+    const updated = await ReviewService.uploadImage(id, req.file);
 
     return res.json({ success: true, data: updated });
   } catch (err) {

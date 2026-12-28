@@ -2,11 +2,15 @@
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import { imageFileFilter } from "./image-validation.middleware";
 
 const UPLOAD_DIR = path.join(process.cwd(), "uploads", "reviews");
-if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+const isCloudflareWorker = process.env.CLOUDFLARE_WORKER === "true";
+if (!isCloudflareWorker && !fs.existsSync(UPLOAD_DIR)) {
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+}
 
-const storage = multer.diskStorage({
+const diskStorage = multer.diskStorage({
   destination: (_req, _file, cb) => {
     cb(null, UPLOAD_DIR);
   },
@@ -28,4 +32,7 @@ const storage = multer.diskStorage({
   },
 });
 
-export const uploadReviewPicture = multer({ storage });
+export const uploadReviewPicture = multer({
+  storage: isCloudflareWorker ? multer.memoryStorage() : diskStorage,
+  fileFilter: imageFileFilter,
+});

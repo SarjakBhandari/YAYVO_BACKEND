@@ -5,6 +5,13 @@ import fs from 'fs';
 import mongoose from "mongoose";
 
 import path from 'path';
+import { deleteFromGoogleDrive, getDriveFileId } from "./googleDrive.service";
+import {
+  deleteFromSupabase,
+  getSupabaseObjectName,
+  uploadImageToSupabase,
+} from "./supabaseStorage.service";
+import { literalSearchRegex } from "../utils/search.util";
 
 const repo = new ProductRepository();
 
@@ -24,7 +31,7 @@ export class ProductService {
 
   async getAll(page = 1, size = 10, search?: string) {
     const filter: any = {};
-    if (search) filter.title = { $regex: search, $options: 'i' };
+    if (search) filter.title = literalSearchRegex(search);
     return repo.findAll(filter, page, size);
   }
 
@@ -47,13 +54,24 @@ export class ProductService {
   }
 
   async delete(id: string) {
-    // remove file(s) that start with id in uploads/products
-    const uploadsDir = path.join(process.cwd(), 'uploads', 'products');
-    if (fs.existsSync(uploadsDir)) {
-      const files = fs.readdirSync(uploadsDir);
-      for (const f of files) {
-        if (f.startsWith(id)) {
-          try { fs.unlinkSync(path.join(uploadsDir, f)); } catch {}
+    const existing = await repo.findById(id);
+    if (!existing) throw new HttpError(404, 'Product not found');
+    const supabaseObjectName = getSupabaseObjectName(existing.image);
+    if (supabaseObjectName) {
+      await deleteFromSupabase(supabaseObjectName);
+    } else {
+      const driveFileId = getDriveFileId(existing.image);
+      if (driveFileId) await deleteFromGoogleDrive(driveFileId);
+    }
+
+    if (process.env.CLOUDFLARE_WORKER !== "true") {
+      const uploadsDir = path.join(process.cwd(), 'uploads', 'products');
+      if (fs.existsSync(uploadsDir)) {
+        const files = fs.readdirSync(uploadsDir);
+        for (const f of files) {
+          if (f.startsWith(id)) {
+            try { fs.unlinkSync(path.join(uploadsDir, f)); } catch {}
+          }
         }
       }
     }
@@ -61,6 +79,41 @@ export class ProductService {
     const deleted = await repo.delete(id);
     if (!deleted) throw new HttpError(404, 'Product not found');
     return { success: true };
+  }
+
+  async setImageFromDriveFile(productId: string, fileId: string) {
+    const existing = await repo.findById(productId);
+    if (!existing) throw new HttpError(404, 'Product not found');
+    const updated = await repo.update(productId, { image: `/uploads/drive/${fileId}` } as any);
+    if (!updated) throw new HttpError(404, 'Product not found');
+    const previousFileId = getDriveFileId(existing.image);
+    if (previousFileId && previousFileId !== fileId) {
+      await deleteFromGoogleDrive(previousFileId);
+    }
+    return updated;
+  }
+
+  async setImageFromSupabaseFile(productId: string, file: Express.Multer.File) {
+    const existing = await repo.findById(productId);
+    if (!existing) throw new HttpError(404, 'Product not found');
+    const uploaded = await uploadImageToSupabase(file, "product");
+    const updated = await repo.update(
+      productId,
+      { image: `/uploads/supabase/${uploaded.objectName}` } as any,
+    );
+    if (!updated) {
+      await deleteFromSupabase(uploaded.objectName);
+      throw new HttpError(404, 'Product not found');
+    }
+
+    const previousObjectName = getSupabaseObjectName(existing.image);
+    if (previousObjectName) {
+      await deleteFromSupabase(previousObjectName);
+    } else {
+      const previousFileId = getDriveFileId(existing.image);
+      if (previousFileId) await deleteFromGoogleDrive(previousFileId);
+    }
+    return updated;
   }
 
   /**

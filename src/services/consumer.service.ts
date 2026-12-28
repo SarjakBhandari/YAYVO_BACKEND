@@ -2,6 +2,8 @@
 import { CreateConsumerInput, UpdateConsumerInput } from "../dtos/consumer.dtos";
 import { HttpError } from "../errors/http.error";
 import { ConsumerRepository } from "../repository/consumer.repository";
+import { deleteFromSupabase, getSupabaseObjectName } from "./supabaseStorage.service";
+import { getDriveFileId, deleteFromGoogleDrive } from "./googleDrive.service";
 
 const repo = new ConsumerRepository();
 
@@ -41,8 +43,17 @@ export class ConsumerService {
   }
 
 async updateProfilePicture(authId: string, filePath: string) {
+  const existing = await repo.findByAuthId(authId);
+  if (!existing) throw new HttpError(404, "Consumer not found");
   const updated = await repo.updateByAuthId(authId, { profilePicture: filePath } as any);
   if (!updated) throw new HttpError(404, "Consumer not found");
+  const previousObjectName = getSupabaseObjectName(existing.profilePicture);
+  if (previousObjectName) {
+    await deleteFromSupabase(previousObjectName);
+  } else {
+    const previousDriveFileId = getDriveFileId(existing.profilePicture);
+    if (previousDriveFileId) await deleteFromGoogleDrive(previousDriveFileId);
+  }
   return updated;
 }
   async delete(id: string) {

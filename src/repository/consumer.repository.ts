@@ -3,6 +3,7 @@ import { QueryFilter } from "mongoose";
 import { ConsumerModel, IConsumer } from "../models/consumer.model";
 import { UserModel } from "../models/user.model";
 import { IConsumerRepository } from "./interfaces/consumer.repository";
+import { literalSearchRegex } from "../utils/search.util";
 
 export class ConsumerRepository implements IConsumerRepository {
   async createConsumer(data: Partial<IConsumer>): Promise<IConsumer> {
@@ -42,11 +43,12 @@ export class ConsumerRepository implements IConsumerRepository {
     ): Promise<{users: IConsumer[], total: number}> {
         const filter: QueryFilter<IConsumer> = {};
         if (search) {
+            const searchRegex = literalSearchRegex(search);
             filter.$or = [
-                { username: { $regex: search, $options: 'i' } },
-                { email: { $regex: search, $options: 'i' } },
-                { fullName: { $regex: search, $options: 'i' } },
-                { phoneNumber: { $regex: search, $options: 'i' } },
+                { username: searchRegex },
+                { email: searchRegex },
+                { fullName: searchRegex },
+                { phoneNumber: searchRegex },
             ];
         }
         const [users, total] = await Promise.all([

@@ -12,9 +12,10 @@ import {
 import {
   authorizedMiddleware,
   adminOnlyMiddleware,
-  consumerOnlyMiddleware,
 } from "../middlewares/authorized.middleware";
 import { uploadProfilePicture } from "../middlewares/upload.middleware";
+import { consumerOwnerOrAdminMiddleware } from "../middlewares/consumer-access.middleware";
+import { validateUploadedImage } from "../middlewares/image-validation.middleware";
 
 const router = Router();
 
@@ -31,23 +32,24 @@ const router = Router();
 
 
 // Consumer or admin gets consumer by ID
-router.get("/:id", authorizedMiddleware,consumerOnlyMiddleware, getConsumerById);
+router.get("/:id", authorizedMiddleware, consumerOwnerOrAdminMiddleware("id"), getConsumerById);
 
-router.get("/username/:username", authorizedMiddleware,consumerOnlyMiddleware, getConsumerByUsername);
+router.get("/username/:username", authorizedMiddleware, consumerOwnerOrAdminMiddleware("username"), getConsumerByUsername);
 
-router.put("/:id", authorizedMiddleware,  consumerOnlyMiddleware, updateConsumer);
+router.put("/:id", authorizedMiddleware, consumerOwnerOrAdminMiddleware("id"), updateConsumer);
 
 router.put(
   "/:id/profile-picture",
   authorizedMiddleware,
-  consumerOnlyMiddleware,
+  consumerOwnerOrAdminMiddleware("authId"),
   uploadProfilePicture.single("profilePicture"),
+  validateUploadedImage,
   updateConsumerProfilePicture
 );
-router.get("/auth/:authId", authorizedMiddleware, consumerOnlyMiddleware, getConsumerWithAuthIdController);
+router.get("/auth/:authId", authorizedMiddleware, consumerOwnerOrAdminMiddleware("authId"), getConsumerWithAuthIdController);
 
 
 // Admin deletes a consumer
-router.delete("/:id", authorizedMiddleware, consumerOnlyMiddleware, deleteConsumer);
+router.delete("/:id", authorizedMiddleware, adminOnlyMiddleware, deleteConsumer);
 
 export default router;

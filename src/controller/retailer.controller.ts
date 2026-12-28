@@ -1,6 +1,8 @@
 import { Request, Response, NextFunction } from "express";
 import { RetailerService } from "../services/retailer.service";
 import { CreateRetailerDto, UpdateRetailerDto } from "../dtos/retailer.dtos";
+import { getRouteParam } from "../utils/request.util";
+import { uploadImageToSupabase } from "../services/supabaseStorage.service";
 
 const service = new RetailerService();
 
@@ -25,7 +27,7 @@ export async function getRetailers(_req: Request, res: Response, next: NextFunct
 
 export async function getRetailerById(req: Request, res: Response, next: NextFunction) {
   try {
-    const retailer = await service.getById(req.params.id);
+    const retailer = await service.getById(getRouteParam(req, "id"));
     res.json(retailer);
   } catch (err) {
     next(err);
@@ -34,7 +36,7 @@ export async function getRetailerById(req: Request, res: Response, next: NextFun
 
 export async function getRetailerByAuthId(req: Request, res: Response, next: NextFunction) {
   try {
-    const retailer = await service.getByAuthId(req.params.authId);
+    const retailer = await service.getByAuthId(getRouteParam(req, "authId"));
     res.json(retailer);
   } catch (err) {
     next(err);
@@ -43,7 +45,7 @@ export async function getRetailerByAuthId(req: Request, res: Response, next: Nex
 
 export async function getRetailerByUsername(req: Request, res: Response, next: NextFunction) {
   try {
-    const retailer = await service.getByUsername(req.params.username);
+    const retailer = await service.getByUsername(getRouteParam(req, "username"));
     res.json(retailer);
   } catch (err) {
     next(err);
@@ -53,7 +55,7 @@ export async function getRetailerByUsername(req: Request, res: Response, next: N
 export async function updateRetailer(req: Request, res: Response, next: NextFunction) {
   try {
     const input = UpdateRetailerDto.parse(req.body);
-    const retailer = await service.update(req.params.id, input);
+    const retailer = await service.update(getRouteParam(req, "id"), input);
     res.json(retailer);
   } catch (err) {
     next(err);
@@ -64,13 +66,15 @@ export async function updateRetailer(req: Request, res: Response, next: NextFunc
 
 export async function updateRetailerProfilePicture(req: Request, res: Response, next: NextFunction) {
   try {
-    console.log(req.params );
-    const authId = req.params.id;
+    const authId = getRouteParam(req, "id");
     if (!req.file) {
       return res.status(400).json({ success: false, message: "No file uploaded" });
     }
 
-    const filePath = `/uploads/profilepicture/${req.file.filename}`;
+    await service.getByAuthId(authId);
+    const filePath = req.file.buffer
+      ? `/uploads/supabase/${(await uploadImageToSupabase(req.file, "retailer-profile")).objectName}`
+      : `/uploads/profilepicture/${req.file.filename}`;
     const updated = await service.updateProfilePicture(authId, filePath);
 
     res.json({ success: true, data: updated });
@@ -81,10 +85,9 @@ export async function updateRetailerProfilePicture(req: Request, res: Response, 
 
 export async function deleteRetailer(req: Request, res: Response, next: NextFunction) {
   try {
-    const result = await service.delete(req.params.id);
+    const result = await service.delete(getRouteParam(req, "id"));
     res.json(result);
   } catch (err) {
     next(err);
   }
 }
-

@@ -12,5 +12,12 @@ export const CreateConsumerDto = z.object({
 });
 export type CreateConsumerInput = z.infer<typeof CreateConsumerDto>;
 
-export const UpdateConsumerDto = CreateConsumerDto.partial();
+export const UpdateConsumerDto = z.object({
+  fullName: z.string().min(1).optional(),
+  username: z.string().min(3).optional(),
+  phoneNumber: z.string().min(5).optional(),
+  dob: z.string().optional(),
+  gender: z.string().optional(),
+  country: z.string().optional(),
+});
 export type UpdateConsumerInput = z.infer<typeof UpdateConsumerDto>;

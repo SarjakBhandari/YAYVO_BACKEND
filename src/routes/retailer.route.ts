@@ -12,31 +12,33 @@ import {
 import {
   authorizedMiddleware,
   adminOnlyMiddleware,
-  retailerOnlyMiddleware,
 } from "../middlewares/authorized.middleware";
 import { uploadProfilePicture } from "../middlewares/upload.middleware";
+import { retailerOwnerOrAdminMiddleware } from "../middlewares/retailer-access.middleware";
+import { validateUploadedImage } from "../middlewares/image-validation.middleware";
 
 const router = Router();
 
 // Retailer or admin gets retailer by Mongo _id
-router.get("/:id", authorizedMiddleware, retailerOnlyMiddleware, getRetailerById);
+router.get("/:id", authorizedMiddleware, retailerOwnerOrAdminMiddleware("id"), getRetailerById);
 
 // Retailer or admin gets retailer by authId
-router.get("/auth/:authId", authorizedMiddleware, retailerOnlyMiddleware, getRetailerByAuthId);
+router.get("/auth/:authId", authorizedMiddleware, retailerOwnerOrAdminMiddleware("authId"), getRetailerByAuthId);
 
 // Retailer or admin gets retailer by username
-router.get("/username/:username", authorizedMiddleware, retailerOnlyMiddleware, getRetailerByUsername);
+router.get("/username/:username", authorizedMiddleware, retailerOwnerOrAdminMiddleware("username"), getRetailerByUsername);
 
 // Retailer updates their own profile by Mongo _id
-router.put("/:id", authorizedMiddleware, retailerOnlyMiddleware, updateRetailer);
+router.put("/:id", authorizedMiddleware, retailerOwnerOrAdminMiddleware("id"), updateRetailer);
 
 
 // Retailer updates their own profile picture by authId
 router.put(
   "/auth/:id/profile-picture",
   authorizedMiddleware,
-  retailerOnlyMiddleware,
+  retailerOwnerOrAdminMiddleware("authId"),
   uploadProfilePicture.single("profilePicture"),
+  validateUploadedImage,
   updateRetailerProfilePicture
 );
 

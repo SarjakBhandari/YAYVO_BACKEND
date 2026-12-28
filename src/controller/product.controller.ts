@@ -4,6 +4,8 @@ import { CreateProductDto, UpdateProductDto } from '../dtos/product.dtos';
 import { uploadProductPicture } from '../middlewares/product_upload.middleware'; // your file path
 import path from 'path';
 import mongoose from 'mongoose';
+import { getRouteParam } from '../utils/request.util';
+import { validateUploadedImage } from '../middlewares/image-validation.middleware';
 
 const service = new ProductService();
 
@@ -15,7 +17,7 @@ export async function createProduct(req: Request, res: Response, next: NextFunct
     const input = CreateProductDto.parse({
       title: body.title,
       description: body.description,
-      retailerAuthId: body.retailerAuthId,
+      retailerAuthId: req.user!.id,
       retailerName: body.retailerName,
       retailerIcon: body.retailerIcon,
 targetSentiment
@@ -32,16 +34,15 @@ targetSentiment
 export const uploadProductImage = [
   // multer middleware
   uploadProductPicture.single('image'),
+  validateUploadedImage,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const productId = req.params.id;
+      const productId = getRouteParam(req, 'id');
       if (!req.file) return res.status(400).json({ success: false, message: 'No file uploaded' });
 
-      // multer saved file as `${authId}${ext}` where authId is req.params.id (per your middleware)
-      // req.file.filename contains the filename (e.g., "<id>.jpg")
-      const savedFilename = req.file.filename; // e.g., "12345.jpg"
-      // Call service to ensure final path and update DB
-      const updated = await service.setImageFromUploadedFile(productId, savedFilename);
+      const updated = req.file.buffer
+        ? await service.setImageFromSupabaseFile(productId, req.file)
+        : await service.setImageFromUploadedFile(productId, req.file.filename);
       res.json({ success: true, data: updated });
     } catch (err) {
       next(err);
@@ -54,7 +55,7 @@ export async function getAllProducts(req: Request, res: Response, next: NextFunc
   try {
     const page = parseInt((req.query.page as string) || '1');
     const size = parseInt((req.query.size as string) || '10');
-    const search = (req.query.search as string) || undefined;
+    const search = typeof req.query.search === "string" ? req.query.search : undefined;
     const data = await service.getAll(page, size, search);
     res.json(data);
   } catch (err) {
@@ -65,7 +66,7 @@ export async function getAllProducts(req: Request, res: Response, next: NextFunc
 // Get product by id
 export async function getProductById(req: Request, res: Response, next: NextFunction) {
   try {
-    const p = await service.getById(req.params.id);
+    const p = await service.getById(getRouteParam(req, 'id'));
     res.json(p);
   } catch (err) {
     next(err);
@@ -75,7 +76,7 @@ export async function getProductById(req: Request, res: Response, next: NextFunc
 // Get by author
 export async function getByAuthor(req: Request, res: Response, next: NextFunction) {
   try {
-    const authorId = req.params.authorId;
+    const authorId = getRouteParam(req, 'authorId');
     const page = parseInt((req.query.page as string) || '1');
     const size = parseInt((req.query.size as string) || '10');
     const data = await service.getByAuthor(authorId, page, size);
@@ -92,12 +93,11 @@ export async function updateProduct(req: Request, res: Response, next: NextFunct
     const input = UpdateProductDto.parse({
       title: body.title,
       description: body.description,
-      retailerAuthId: body.retailerAuthId,
       retailerName: body.retailerName,
       retailerIcon: body.retailerIcon,
       targetSentiment: body.targetSentiment 
     });
-    const updated = await service.update(req.params.id, input);
+    const updated = await service.update(getRouteParam(req, 'id'), input);
     res.json(updated);
   } catch (err) {
     next(err);
@@ -107,7 +107,7 @@ export async function updateProduct(req: Request, res: Response, next: NextFunct
 // Delete product
 export async function deleteProduct(req: Request, res: Response, next: NextFunction) {
   try {
-    const out = await service.delete(req.params.id);
+    const out = await service.delete(getRouteParam(req, 'id'));
     res.json(out);
   } catch (err) {
     next(err);
@@ -117,8 +117,8 @@ export async function deleteProduct(req: Request, res: Response, next: NextFunct
 // Like
 export async function likeProduct(req: Request, res: Response, next: NextFunction) {
   try {
-    const { productId, userId } = req.body;
-    const out = await service.like(productId, userId);
+    const { productId } = req.body;
+    const out = await service.like(productId, req.user!.id);
     res.json(out);
   } catch (err) {
     next(err);
@@ -128,8 +128,8 @@ export async function likeProduct(req: Request, res: Response, next: NextFunctio
 // Unlike
 export async function unlikeProduct(req: Request, res: Response, next: NextFunction) {
   try {
-    const { productId, userId } = req.body;
-    const out = await service.unlike(productId, userId);
+    const { productId } = req.body;
+    const out = await service.unlike(productId, req.user!.id);
     res.json(out);
   } catch (err) {
     next(err);
@@ -139,12 +139,12 @@ export async function unlikeProduct(req: Request, res: Response, next: NextFunct
 export async function isLiked(req: Request, res: Response, next: NextFunction) {
   try {
     const productId = req.query.productId as string;
-    const userId = req.query.userId as string;
+    const userId = req.user!.id;
 
-    if (!productId || !userId) {
+    if (!productId) {
       return res.status(400).json({
         success: false,
-        message: "productId and userId are required",
+        message: "productId is required",
       });
     }
 

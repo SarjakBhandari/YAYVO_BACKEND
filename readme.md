@@ -347,7 +347,20 @@ CORS_DOMAIN_SECOND=http://localhost:3005
 EMAIL=your-email@gmail.com
 PASSWORD=your-app-password
 CLIENT_URL=http://localhost:3000
+SUPABASE_URL=https://your-project-ref.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-or-secret-key
+SUPABASE_STORAGE_BUCKET=your-existing-bucket-name
 ```
+
+For Cloudflare Workers, configure these values as secrets from the `backend`
+directory using `npx wrangler secret put SUPABASE_URL`,
+`npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY`, and
+`npx wrangler secret put SUPABASE_STORAGE_BUCKET`, then deploy with
+`npx wrangler deploy`. Keep the service-role key backend-only and never commit
+it. The key must be Supabase's legacy `service_role` key or a new `sb_secret_`
+key, never an `anon`/publishable key. The Worker proxies stored images through `/uploads/supabase/:objectName`,
+so the Supabase bucket can remain private; existing Google Drive image paths
+continue to be served for legacy records.
 
 ---
 
